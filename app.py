@@ -98,6 +98,8 @@ import xml.etree.ElementTree as ET
 def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
     """Fetches headlines from NewsAPI locally, falling back to Google News RSS on cloud servers."""
     rows = []
+
+    # 1. Try NewsAPI first (works on localhost)
     if api_key and len(api_key.strip()) >= 20:
         url = "https://newsapi.org/v2/everything"
         params = {
@@ -109,8 +111,8 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         }
         try:
             res = requests.get(url, params=params, timeout=10).json()
-            if res.get("status") == "ok":
-                for art in res.get("articles", []):
+            if res.get("status") == "ok" and res.get("articles"):
+                for art in res["articles"]:
                     title = art.get("title") or ""
                     polarity = TextBlob(title).sentiment.polarity
                     label = "Positive" if polarity > 0.05 else ("Negative" if polarity < -0.05 else "Neutral")
@@ -125,7 +127,7 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         except Exception:
             pass
 
-    # Cloud-safe Google News RSS fallback
+    # 2. Automatic Google News RSS fallback (works on Streamlit Community Cloud & broad queries)
     rss_url = f"https://google.com{requests.utils.quote(query)}&hl=en-US&gl=US&ceid=US:en"
     try:
         xml_data = requests.get(rss_url, timeout=10).content
@@ -147,6 +149,7 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         pass
 
     return pd.DataFrame(rows)
+
 
 
 
