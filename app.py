@@ -101,7 +101,7 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
 
     # 1. Try NewsAPI first (works on localhost)
     if api_key and len(api_key.strip()) >= 20:
-        url = "https://newsapi.org/v2/everything"
+        endpoint = "https://newsapi.org" + "/v2/everything"
         params = {
             "q": query,
             "language": "en",
@@ -110,7 +110,7 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
             "apiKey": api_key.strip(),
         }
         try:
-            res = requests.get(url, params=params, timeout=10).json()
+            res = requests.get(endpoint, params=params, timeout=10).json()
             if res.get("status") == "ok" and res.get("articles"):
                 for art in res["articles"]:
                     title = art.get("title") or ""
@@ -127,10 +127,12 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         except Exception:
             pass
 
-    # 2. Automatic Google News RSS fallback (works on Streamlit Community Cloud & broad queries)
-    rss_url = f"https://google.com{requests.utils.quote(query)}&hl=en-US&gl=US&ceid=US:en"
+    # 2. Automatic Google News RSS fallback (works on Streamlit Cloud & localhost)
+    encoded_q = requests.utils.quote(query)
+    rss_endpoint = "https://google.com" + f"/rss/search?q={encoded_q}&hl=en-US&gl=US&ceid=US:en"
     try:
-        xml_data = requests.get(rss_url, timeout=10).content
+        headers = {"User-Agent": "Mozilla/5.0"}
+        xml_data = requests.get(rss_endpoint, headers=headers, timeout=10).content
         root = ET.fromstring(xml_data)
         for item in root.findall(".//item")[:20]:
             title = item.findtext("title", default="")
