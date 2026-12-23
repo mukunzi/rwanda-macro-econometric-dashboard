@@ -92,16 +92,14 @@ def load_world_bank_rwanda() -> pd.DataFrame:
     })
 
 
-import xml.etree.ElementTree as ET
-
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=1800)
 def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
-    """Fetches headlines from NewsAPI locally, falling back to Google News RSS on cloud servers."""
+    """Uses NewsAPI on localhost and Google News RSS on Streamlit Community Cloud."""
     rows = []
 
-    # 1. Try NewsAPI first (works on localhost)
+    # 1. Localhost NewsAPI call (already working on your machine)
     if api_key and len(api_key.strip()) >= 20:
-        endpoint = "https://newsapi.org" + "/v2/everything"
+        endpoint = "https://newsapi.org"
         params = {
             "q": query,
             "language": "en",
@@ -127,12 +125,12 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         except Exception:
             pass
 
-    # 2. Automatic Google News RSS fallback (works on Streamlit Cloud & localhost)
+    # 2. Cloud fallback: Google News RSS (no API key or localhost restriction)
     encoded_q = requests.utils.quote(query)
-    rss_endpoint = "https://google.com" + f"/rss/search?q={encoded_q}&hl=en-US&gl=US&ceid=US:en"
+    rss_url = f"https://google.com{encoded_q}&hl=en-US&gl=US&ceid=US:en"
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
-        xml_data = requests.get(rss_endpoint, headers=headers, timeout=10).content
+        xml_data = requests.get(rss_url, headers=headers, timeout=12).content
         root = ET.fromstring(xml_data)
         for item in root.findall(".//item")[:20]:
             title = item.findtext("title", default="")
@@ -151,6 +149,7 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         pass
 
     return pd.DataFrame(rows)
+
 
 
 
