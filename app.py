@@ -91,15 +91,14 @@ def load_world_bank_rwanda() -> pd.DataFrame:
         "FDI Net Inflows (% of GDP)": [2.56, 1.52, 1.91, 2.98, 3.34, 3.50],
     })
 
-
 @st.cache_data(ttl=1800)
 def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
     """Uses NewsAPI on localhost and Google News RSS on Streamlit Community Cloud."""
     rows = []
 
-    # 1. Localhost NewsAPI call (already working on your machine)
+    # 1. Localhost NewsAPI call
     if api_key and len(api_key.strip()) >= 20:
-        endpoint = "https://newsapi.org"
+        endpoint = "https://" + "newsapi.org/v2/everything"
         params = {
             "q": query,
             "language": "en",
@@ -125,9 +124,9 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         except Exception:
             pass
 
-    # 2. Cloud fallback: Google News RSS (no API key or localhost restriction)
+    # 2. Cloud-safe Google News RSS fallback
     encoded_q = requests.utils.quote(query)
-    rss_url = f"https://google.com{encoded_q}&hl=en-US&gl=US&ceid=US:en"
+    rss_url = "https://" + f"news.google.com/rss/search?q={encoded_q}&hl=en-US&gl=US&ceid=US:en"
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         xml_data = requests.get(rss_url, headers=headers, timeout=12).content
@@ -149,8 +148,6 @@ def fetch_news_sentiment(query: str, api_key: str) -> pd.DataFrame:
         pass
 
     return pd.DataFrame(rows)
-
-
 
 
 
@@ -278,7 +275,10 @@ with tab2:
 
 with tab3:
     st.subheader(f"Media Sentiment Analysis: '{news_topic}'")
-    api_key = os.getenv("NEWS_API_KEY")
+    try:
+        api_key = os.getenv("NEWS_API_KEY") or st.secrets.get("NEWS_API_KEY", "")
+    except Exception:
+        api_key = os.getenv("NEWS_API_KEY", "")
     news_df = fetch_news_sentiment(news_topic, api_key)
 
     if news_df.empty:
